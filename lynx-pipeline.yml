@@ -1,0 +1,22 @@
+version: 1
+name: api-build
+runs-on: self-hosted:prod
+on:
+  push: { branches: [main] }
+secrets: [NPM_TOKEN]                  # noms seulement
+gate: { mode: ENFORCE, critical: 0, high: 5 }
+stages:
+  - name: build
+    steps:
+      - { id: checkout, uses: checkout }
+      - { id: secrets, uses: lynx/secrets, needs: [checkout] }
+      - { id: sast, uses: lynx/sast, needs: [checkout] }
+      - { id: sca, uses: lynx/sca, needs: [checkout] }
+      - { id: ai-sast, uses: lynx/ai-sast, needs: [checkout] }
+      - { id: ai-sca, uses: lynx/ai-sca, needs: [checkout] }
+  - name: release
+    steps:
+      - { id: image, uses: lynx/build-image, needs: [sca], with: { image: api } }
+      - { id: gate, uses: lynx/gate, needs: [secrets, sast, sca] }
+      - { id: sign, uses: lynx/sign, needs: [image, gate] }
+      - { id: publish, uses: lynx/publish, needs: [sign], with: { image: api } }
